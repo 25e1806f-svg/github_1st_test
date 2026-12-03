@@ -1,52 +1,68 @@
 import streamlit as st
 
-st.title('初めてのアコム')
-st.write('これから作品をつくっていきます。')
+st.set_page_config("Body Management")
+st.title("Body Management")
+st.write("筋トレ・有酸素運動を管理するアプリ")
 
-text = st.text_input('あなたの名前を教えてください')
-st.write('あなたの名前は、' + text + 'です')
 
-condition = st.slider('あなたの今の調子は？',0,100,50)
-                                           #最小値,最大値,スタート位置
-st.write('コンディション：',condition)
 
-option = st.selectbox('好きな数字を教えてください',list(['1番','2番','3番','4番']))
-st.write('あなたが選択したのは,'+ option +'です')
+st.subheader("トレーニング内容")
 
-left_column,right_column = st.columns(2)
-button = left_column.button('右カラムに文字を表示')
-if button:
-    right_column.write('ここは右カラムです')
+training_type = st.radio( "運動の種類を選択" , ("筋トレ", "有酸素運動") , horizontal=True )
 
-from PIL import Image #PILをpip install pillowを実施する
-img = Image.open('えいご.png')
-            #自分の画像のファイル名にする(room.jpgは例えば)
-            #自分のPCの画像を同じフォルダに入れて指定する
-st.image(img,caption = '生活場面', use_column_width=True) 
+if training_type == "筋トレ":
+      traning_date = st.date_input( "トレーニング日" )
+      exercise = st.selectbox("種目を選択",("ベンチプレス" , "ダンベルプレス" , "ペックフライ" , "チェストプレス" , "ショルダープレス" , "ラットプルダウン" , "シーテッドロウ" , "スクワット" ,"レッグプレス" , "レッグエクステンション" , "レッグカール" , "ヒップアダクション（内）" , "ヒップアブダクション（外）"))
+      weight = st.number_input( "重量（kg)" , min_value=0.0 , value=20.0 , step=2.5)
+      reps = st.number_input( "回数" , min_value=1 , value=10,  step=1 )
+      sets = st.number_input( "セット数" , min_value=1 , value=3 , step=1 )
 
-import pandas as pd
-import numpy as np
-df = pd.DataFrame(np.random.rand(100,2)/[50,50]+[36.64,138.19],columns = ['lat','lon']) #lat lon 緯度　経度
+elif training_type == "有酸素運動":
+        traning_date = st.date_input( "トレーニング日" )
+        cardio_type = st.selectbox( "運動の種類" , ("ランニング", "ウォーキング", "自転車", "その他"))
+        duration = st.number_input("運動時間（分）", min_value=1, value=30)
+        distance = st.number_input("距離（km）", min_value=0.0, value=3.0)
+        calories = st.number_input("消費カロリー（kcal）", min_value=0, value=200)
 
-#緯度と経度から地図に書き込む
-st.map(df)
-st.table(df)
+if "training_records" not in st.session_state:
+        st.session_state.training_records = []
 
-st.bar_chart(df)
+if st.button("記録する"):
 
-import streamlit as st
-from openai import OpenAI
+       if training_type == "筋トレ":
+          record = { "日付" : traning_date , "種類": "筋トレ" , "種目": exercise , "重量": weight , "回数": reps , "セット数": sets }
 
-client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"])
+          st.session_state.training_records.append(record) 
 
-st.title("AI質問アプリ")
+       elif training_type == "有酸素運動":
 
-question = st.text_input("質問を入力してください")
+            record = { "日付": traning_date , "種類": "有酸素運動" , "種目": cardio_type , "時間": duration , "距離": distance , "消費カロリー": calories}
 
-if st.button("AIに質問する"):
-    response = client.responses.create(
-        model="gpt-5.6",
-        input=question
-    )
+            st.session_state.training_records.append(record)
 
-    st.write(response.output_text)
+       st.success("記録しました！")
+       st.subheader("トレーニング記録一覧")
+
+records = st.session_state.training_records
+
+dates = sorted( set (record["日付"] for record in records) , reverse=True)
+
+for day in dates:
+        st.write("###", day)
+
+        daily_records = [ (index, record) for index, record in enumerate(records) if record["日付"] == day ]
+
+        for index, record in daily_records:
+            col1, col2 = st.columns([4, 1])
+
+            with col1:
+                if record["種類"] == "筋トレ":
+                    st.write( record["種目"] , record["重量"], "kg /" , record["回数"], "回 /" , record["セット数"], "セット" )
+
+                elif record["種類"] == "有酸素運動":
+                    st.write( record["種目"] , record["時間"], "分 /" , record["距離"], "km /" , record["消費カロリー"] , "kcal")
+            
+            with col2:
+                if st.button("削除", key=f"delete_{index}"):
+                    st.session_state.training_records.pop(index)
+                    st.rerun()
